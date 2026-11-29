@@ -4,7 +4,13 @@ Electronic Components Course work
 
 below are screenshots of the work
 
-<img width="988" height="506" alt="Screenshot 2026-11-18 at 15 23 45" src="https://github.com/user-attachments/assets/339c9e82-6ed3-4059-a1d5-7b395e849530" />
+<img width="1723" height="818" alt="IMAGE 2026-11-29 15:36:56" src="https://github.com/user-attachments/assets/e06bf5ac-be69-414a-8137-9b7d1b8942d0" />
+
+
+
+https://github.com/user-attachments/assets/3a68ef74-c1cc-46c9-b43c-bc75185c7238
+
+When the simulation starts in Wokwi, the Arduino Uno continuously monitors two pushbuttons while tracking the structure’s vibration level (pulses) and overall condition (health, starting at 100%). Pressing the red Vibration button simulates a structural vibration event, which increases pulses by 1 and reduces health by 10%, while an internal millis() timer automatically decreases pulses by 1 every five seconds to model gradual dissipation of transient loads. As vibration events accumulate, the system transitions across three operating states: in NORMAL mode (pulses < 3 and health > 70%), the LED and buzzer stay off; in EARLY_DEGRADATION (pulses >= 3 or health <= 70%), the LED blinks slowly without sound as an early inspection warning; and in CRITICAL (pulses >= 6 or health <= 30%), the LED flashes rapidly and the buzzer sounds an 1800 Hz alarm. Throughout operation, live status readings are printed every second to the Serial Monitor, and pressing the blue Reset button silences the buzzer, resets pulses to 0, and restores health back to 100%.
 
 The main purpose of my project is to develop a vibration monitoring system that can detect unusual vibrations in structures such as bridges, buildings, and other civil infrastructure. Excessive or abnormal vibrations may indicate structural problems, material fatigue, or potential damage.
 The system uses an Arduino microcontroller to process sensor input and provides visual and audio warnings when vibration levels exceed a predefined threshold.
@@ -50,139 +56,105 @@ In conclusion, the Structural Vibration Health Tracker demonstrates how electron
 
 This project helped develop a better understanding of electronics, circuit connections, programming, and the practical applications of robotics in civil engineering. Although the prototype has certain limitations and cannot independently determine the actual condition of a building or bridge, it demonstrates the potential of automated monitoring systems. In the future, the project could be improved by using more accurate sensors, collecting real-time data, adding wireless communication, and implementing data analysis to make structural monitoring more reliable and effective.
 
+const int vibPin = 2;
+const int resetPin = 3;
+const int buzzerPin = 8;
+const int ledPin = 9;
 
-const int vibrationSensor = 2;
-const int greenLED = 3;
-const int redLED = 4;
-const int buzzer = 10;
+int pulses = 0;
+int health = 100;
+bool muted = false;
 
-int vibrationCount = 0;
-int lastSensorState = HIGH;
-
-unsigned long lastDetectionTime = 0;
-unsigned long startTime = 0;
-
-const unsigned long monitoringPeriod = 5000;
-const unsigned long debounceDelay = 50;
-
-const int vibrationThreshold = 3;
+unsigned long lastDecay = 0;
+unsigned long lastPrint = 0;
 
 void setup() {
-pinMode(vibrationSensor, INPUT_PULLUP);
-pinMode(greenLED, OUTPUT);
-pinMode(redLED, OUTPUT);
-pinMode(buzzer, OUTPUT);
-
-Serial.begin(9600);
-
-digitalWrite(greenLED, HIGH);
-digitalWrite(redLED, LOW);
-noTone(buzzer);
-
-startTime = millis();
-
-Serial.println("Structural Vibration Health Tracker");
-Serial.println("System started...");
+  Serial.begin(9600);
+  pinMode(vibPin, INPUT_PULLUP);
+  pinMode(resetPin, INPUT_PULLUP);
+  pinMode(buzzerPin, OUTPUT);
+  pinMode(ledPin, OUTPUT);
 }
 
 void loop() {
-int sensorState = digitalRead(vibrationSensor);
+  unsigned long now = millis();
 
+  if (digitalRead(vibPin) == LOW) {
+    pulses++;
+    health = max(0, health - 10);
+    muted = false;
+    delay(250);
+  }
 
-if (sensorState == LOW &&
-lastSensorState == HIGH &&
-millis() - lastDetectionTime > debounceDelay) {
-vibrationCount++;
-lastDetectionTime = millis();
+  if (digitalRead(resetPin) == LOW) {
+    muted = true;
+    pulses = 0;
+    health = 100;
+    noTone(buzzerPin);
+    digitalWrite(ledPin, LOW);
+    delay(250);
+  }
 
-Serial.println("Vibration detected!");
+  if (now - lastDecay >= 5000) {
+    lastDecay = now;
+    if (pulses > 0) pulses--;
+  }
+
+  if (pulses >= 6 || health <= 30) {
+    digitalWrite(ledPin, (now / 150) % 2);
+    if (!muted) tone(buzzerPin, 1800);
+    else noTone(buzzerPin);
+  } else if (pulses >= 3 || health <= 70) {
+    noTone(buzzerPin);
+    digitalWrite(ledPin, (now / 500) % 2);
+  } else {
+    noTone(buzzerPin);
+    digitalWrite(ledPin, LOW);
+  }
+
+  if (now - lastPrint >= 1000) {
+    lastPrint = now;
+    Serial.print("Pulses: ");
+    Serial.print(pulses);
+    Serial.print(" | Health: ");
+    Serial.print(health);
+    Serial.print("% | Status: ");
+    if (pulses >= 6 || health <= 30) Serial.println("CRITICAL");
+    else if (pulses >= 3 || health <= 70) Serial.println("EARLY_DEGRADATION");
+    else Serial.println("NORMAL");
+  }
 }
 
-lastSensorState = sensorState;
 
-if (millis() - startTime >= monitoringPeriod) {
-Serial.print("Vibration count: ");
-Serial.println(vibrationCount);
-
-if (vibrationCount >= vibrationThreshold) {
-  
-  digitalWrite(greenLED, LOW);
-  digitalWrite(redLED, HIGH);
-  tone(buzzer, 1000);
-
-  Serial.println("WARNING: High vibration detected!");
-  Serial.println("Check structural condition.");
-} 
-else {
- 
-  digitalWrite(greenLED, HIGH);
-  digitalWrite(redLED, LOW);
-  noTone(buzzer);
-
-  Serial.println("Status: NORMAL");
+{
+  "version": 1,
+  "author": "SHM",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btn1", "top": -10, "left": 320, "attrs": { "color": "red", "label": "Vibration" } },
+    { "type": "wokwi-pushbutton", "id": "btn2", "top": -10, "left": 450, "attrs": { "color": "blue", "label": "Reset" } },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 120, "left": 320, "attrs": { "volume": "0.5" } },
+    { "type": "wokwi-led", "id": "led1", "top": 120, "left": 460, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 165, "left": 390, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "btn1:1.l", "uno:2", "green", [] ],
+    [ "btn1:2.l", "uno:GND.1", "black", [] ],
+    [ "btn2:1.l", "uno:3", "blue", [] ],
+    [ "btn2:2.l", "uno:GND.1", "black", [] ],
+    [ "uno:8", "bz1:1", "orange", [] ],
+    [ "bz1:2", "uno:GND.2", "black", [] ],
+    [ "uno:9", "r1:1", "red", [] ],
+    [ "r1:2", "led1:A", "red", [] ],
+    [ "led1:C", "uno:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
 }
 
-vibrationCount = 0;
-startTime = millis();
-}
-}
 
+The project is split into two parts because a Wokwi simulation requires both firmware logic and hardware circuit layout, and each belongs to a separate file:
 
-For the development of the Structural Vibration Health Tracker, I chose C++ as the primary programming language because it is widely used in robotics, embedded systems, and microcontroller-based projects. Since this project is built around an Arduino microcontroller, C++ is a suitable and practical choice for controlling electronic components and processing sensor data.
+Purpose of the code (sketch.ino): It implements a Structural Health Monitoring (SHM) prototype for civil infrastructure, tracking accumulated vibration events (pulses) and a condition score (health, from 100% down to 0%) rather than reacting only to a single shock. Based on these values, it transitions between NORMAL, EARLY_DEGRADATION (pulses >= 3 or health <= 70, blinking the LED as a pre-critical warning), and CRITICAL (pulses >= 6 or health <= 30, fast LED blinking and an 1800 Hz buzzer alarm unless muted), while using millis() timers to slowly decay pulses every 5 seconds, print 1-second Serial Monitor telemetry, and handle the reset button.
 
-1. Compatibility with Arduino
-   
-Arduino uses a programming framework based on C and C++. Its development environment (Arduino IDE) supports C++ syntax and provides built-in libraries and functions that simplify hardware programming.
-This makes C++ directly compatible with the Arduino board used in my project. It allows the program to communicate with the vibration sensor, LEDs, and buzzer without requiring additional software platforms.
-
-2. Direct Hardware Control
-   
-One of the most important reasons for choosing C++ is its ability to interact directly with electronic hardware.
-In this project, several Arduino functions are used:
-pinMode() — configures Arduino pins as inputs or outputs.
-digitalRead() — reads signals received from the vibration sensor.
-digitalWrite() — controls the green and red LEDs.
-tone() — generates an audible warning through the buzzer.
-Serial.println() — displays sensor information and system status in the Serial Monitor.
-These functions allow the microcontroller to receive information from the environment and respond to it automatically.
-
-3. Real-Time Data Processing
-   
-The main purpose of the project is to detect unusual vibration activity in a structure.
-C++ allows the Arduino to continuously monitor the vibration sensor, count detected vibration events, and compare the results with a predefined threshold.
-For example, the system analyzes the number of detected vibrations within a five-second interval. If the number reaches or exceeds the defined threshold, the program activates the warning system.
-This ability to process sensor signals and respond quickly is important for embedded systems and real-time monitoring applications.
-
-4. High Performance and Efficiency
-   
-Arduino boards have limited memory and processing capabilities compared to computers. Therefore, the programming language must be efficient and suitable for resource-constrained devices.
-C++ is a compiled language, which means that the source code is translated into machine code before execution. This allows programs to run efficiently with relatively low memory and processing requirements.
-This makes C++ appropriate for small electronic devices that need to operate continuously.
-
-5. Automation and Decision-Making
-    
-Another advantage of C++ is that it supports logical operations, conditional statements, loops, and functions.
-In my project, these programming features are used to create an automated monitoring system:
-The sensor continuously detects vibrations.
-The program collects and counts vibration events.
-The collected data is compared with a predefined threshold.
-The system determines whether the detected vibration level is normal or potentially abnormal.
-LEDs and the buzzer provide visual and audible feedback.
-This allows the system to operate automatically without requiring constant human supervision.
-
-6. Future Development Possibilities
-
-C++ also provides opportunities to expand the project in the future.
-Additional features could include:
-Integration of more accurate vibration sensors.
-Monitoring vibration intensity and frequency.
-Recording sensor data over longer periods.
-Adding an LCD display to show the current system status.
-Connecting the system to wireless communication modules such as Wi-Fi or Bluetooth.
-Sending alerts to a computer or mobile device.
-These improvements could transform the basic prototype into a more advanced structural monitoring system.
-
-Conclusion
-In conclusion, C++ was selected because of its compatibility with Arduino, efficient hardware control, fast execution, and ability to process sensor data in real time.
-It provides all the essential programming tools required for the Structural Vibration Health Tracker.
-The use of C++ makes it possible to connect software with physical electronic components and create an automated system that detects unusual vibration activity and provides warning signals. Therefore, C++ is an appropriate programming language for this robotics project.
+Why there are two codes / two files: sketch.ino is C++ firmware that runs on the Arduino microcontroller, whereas diagram.json is a JSON circuit description that defines the virtual components (Arduino Uno, buttons, buzzer, LED, resistor) and their wire connections on the Wokwi canvas. Mixing JSON into sketch.ino causes a compilation error because the C++ compiler cannot parse JSON syntax, so keeping them in sketch.ino and diagram.json separates microcontroller behavior from physical wiring.
