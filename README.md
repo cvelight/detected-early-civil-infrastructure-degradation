@@ -50,7 +50,6 @@ COURSE WORK PDF
 
 
 
-<img width="1413" height="1000" alt="IMAGE 2026-11-18 15:49:25" src="https://github.com/user-attachments/assets/93b8def1-7d5a-4183-b973-95e1f2745855" />
 
 In conclusion, the Structural Vibration Health Tracker demonstrates how electronic components, sensors, and microcontrollers can be combined to create a basic structural monitoring system. The project successfully illustrates the principle of detecting unusual vibrations and generating visual and audio warnings. By using an Arduino Uno, a vibration sensor, LEDs, and a buzzer, the system provides a simple way to monitor vibration activity and identify potentially abnormal conditions.
 
